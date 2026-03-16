@@ -103,12 +103,12 @@ export function SpecialistWhitelistPanel({
       }));
 
     if (!phone.trim()) {
-      setMessage("Р’РІРµРґРёС‚Рµ РЅРѕРјРµСЂ С‚РµР»РµС„РѕРЅР° СЃРїРµС†РёР°Р»РёСЃС‚Р°.");
+      setMessage("Введите номер телефона специалиста.");
       return;
     }
 
     if (selectedCategories.length === 0) {
-      setMessage("Р’С‹Р±РµСЂРёС‚Рµ С…РѕС‚СЏ Р±С‹ РѕРґРЅСѓ РєР°С‚РµРіРѕСЂРёСЋ.");
+      setMessage("Выберите хотя бы одну категорию.");
       return;
     }
 
@@ -138,12 +138,12 @@ export function SpecialistWhitelistPanel({
               };
             }
           | null;
-        setMessage(body?.error?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ РґРѕР±Р°РІРёС‚СЊ РЅРѕРјРµСЂ РІ СЃРїРёСЃРѕРє РґРѕРїСѓСЃРєР°.");
+        setMessage(body?.error?.message ?? "Не удалось добавить номер в список допуска.");
         return;
       }
 
       resetForm();
-      setMessage("Р—Р°РїРёСЃСЊ РґРѕР±Р°РІР»РµРЅР° РІ СЃРїРёСЃРѕРє РґРѕРїСѓСЃРєР°.");
+      setMessage("Запись добавлена в список допуска.");
       router.refresh();
     });
   }
@@ -175,11 +175,11 @@ export function SpecialistWhitelistPanel({
               };
             }
           | null;
-        setMessage(body?.error?.message ?? "РќРµ СѓРґР°Р»РѕСЃСЊ РґРµР°РєС‚РёРІРёСЂРѕРІР°С‚СЊ Р·Р°РїРёСЃСЊ.");
+        setMessage(body?.error?.message ?? "Не удалось деактивировать запись.");
         return;
       }
 
-      setMessage("Р—Р°РїРёСЃСЊ РґРµР°РєС‚РёРІРёСЂРѕРІР°РЅР°.");
+      setMessage("Запись деактивирована.");
       router.refresh();
     });
   }
@@ -189,23 +189,23 @@ export function SpecialistWhitelistPanel({
       <section className="rounded-[28px] border border-slate-200 bg-white/90 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-[0.35em] text-sky-600">СѓРїСЂР°РІР»РµРЅРёРµ</p>
+            <p className="text-xs uppercase tracking-[0.35em] text-sky-600">управление</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
-              РЎРїРёСЃРѕРє РґРѕРїСѓСЃРєР° СЃРїРµС†РёР°Р»РёСЃС‚РѕРІ (whitelist)
+              Список допуска специалистов (whitelist)
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              РќРѕРјРµСЂР°, РєРѕС‚РѕСЂС‹Рј СЂР°Р·СЂРµС€РµРЅР° СЂРµРіРёСЃС‚СЂР°С†РёСЏ РІ СЂРѕР»Рё СЃРїРµС†РёР°Р»РёСЃС‚Р°.
+              Номера, которым разрешена регистрация в роли специалиста.
             </p>
           </div>
           <div className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-600">
-            {entries.filter((entry) => entry.isActive).length} Р°РєС‚РёРІРЅС‹С…
+            {entries.filter((entry) => entry.isActive).length} активных
           </div>
         </div>
 
         <div className="mt-6 space-y-4">
           {sortedEntries.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-5 py-6 text-sm text-slate-500">
-              Р’ СЃРїРёСЃРєРµ РґРѕРїСѓСЃРєР° РїРѕРєР° РЅРµС‚ Р·Р°РїРёСЃРµР№.
+              В списке допуска пока нет записей.
             </div>
           ) : null}
 
@@ -225,11 +225,11 @@ export function SpecialistWhitelistPanel({
                           : "bg-slate-200 text-slate-500"
                       }`}
                     >
-                      {entry.isActive ? "РђРєС‚РёРІРЅР°" : "РќРµР°РєС‚РёРІРЅР°"}
+                      {entry.isActive ? "Активна" : "Неактивна"}
                     </span>
                   </div>
                   <p className="mt-2 text-sm text-slate-600">
-                    {entry.managerName ?? "РњРµРЅРµРґР¶РµСЂ РЅРµ РЅР°Р·РЅР°С‡РµРЅ"}
+                    {entry.managerName ?? "Менеджер не назначен"}
                     {entry.cityName ? ` В· ${entry.cityName}` : ""}
                   </p>
                   {entry.note ? (
@@ -244,7 +244,7 @@ export function SpecialistWhitelistPanel({
                     disabled={isPending}
                     className="rounded-full border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-700 transition hover:border-amber-400 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Р”РµР°РєС‚РёРІРёСЂРѕРІР°С‚СЊ
+                    Деактивировать
                   </button>
                 ) : null}
               </div>
@@ -257,12 +257,12 @@ export function SpecialistWhitelistPanel({
                   >
                     <div className="font-semibold text-slate-900">{category.categoryName}</div>
                     <div className="mt-1">
-                      РђР±РѕРЅРїР»Р°С‚Р° {category.monthlyFeeAmount} В· Р»РёРґ {category.leadSharePercent}% В·
-                      Р·РІРѕРЅРѕРє {category.callSharePercent}%
+                      Абонплата {category.monthlyFeeAmount} · лид {category.leadSharePercent}% · звонок{" "}
+                      {category.callSharePercent}%
                     </div>
                     {category.isTestPeriod ? (
                       <div className="mt-1 text-amber-700">
-                        РўРµСЃС‚ РґРѕ {category.testPeriodEndAt ?? "РЅРµ Р·Р°РґР°РЅРѕ"}
+                        Тест до {category.testPeriodEndAt ?? "не задано"}
                       </div>
                     ) : null}
                   </div>
@@ -274,17 +274,17 @@ export function SpecialistWhitelistPanel({
       </section>
 
       <section className="rounded-[28px] border border-slate-200 bg-white/90 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-        <p className="text-xs uppercase tracking-[0.35em] text-sky-600">СЃРѕР·РґР°РЅРёРµ</p>
+        <p className="text-xs uppercase tracking-[0.35em] text-sky-600">создание</p>
         <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
-          Р”РѕР±Р°РІРёС‚СЊ РЅРѕРјРµСЂ
+          Добавить номер
         </h2>
         <p className="mt-2 text-sm text-slate-600">
-          РЎРѕР·РґР°Р№С‚Рµ Р·Р°РїРёСЃСЊ РІ СЃРїРёСЃРєРµ РґРѕРїСѓСЃРєР° Рё СЃСЂР°Р·Сѓ РїСЂРёРІСЏР¶РёС‚Рµ РєР°С‚РµРіРѕСЂРёРё РґР»СЏ СЂРµРіРёСЃС‚СЂР°С†РёРё СЃРїРµС†РёР°Р»РёСЃС‚Р°.
+          Создайте запись в списке допуска и сразу привяжите категории для регистрации специалиста.
         </p>
 
         <div className="mt-6 space-y-4">
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">РўРµР»РµС„РѕРЅ</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">Телефон</span>
             <input
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
@@ -325,12 +325,12 @@ export function SpecialistWhitelistPanel({
           </details>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-medium text-slate-700">РџСЂРёРјРµС‡Р°РЅРёРµ</span>
+            <span className="mb-2 block text-sm font-medium text-slate-700">Примечание</span>
             <textarea
               value={note}
               onChange={(event) => setNote(event.target.value)}
               rows={3}
-              placeholder="РЎР»СѓР¶РµР±РЅР°СЏ Р·Р°РјРµС‚РєР° РґР»СЏ РјРµРЅРµРґР¶РµСЂР°"
+              placeholder="Служебная заметка для менеджера"
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-sky-400 focus:bg-white"
             />
           </label>
@@ -339,10 +339,10 @@ export function SpecialistWhitelistPanel({
         <div className="mt-6 space-y-4">
           <div>
             <h3 className="text-sm font-semibold uppercase tracking-[0.25em] text-slate-500">
-              РљР°С‚РµРіРѕСЂРёРё
+              Категории
             </h3>
             <p className="mt-2 text-sm text-slate-500">
-              Р’С‹Р±РµСЂРёС‚Рµ РєР°С‚РµРіРѕСЂРёРё, РІ РєРѕС‚РѕСЂС‹С… СЃРїРµС†РёР°Р»РёСЃС‚ СЃРјРѕР¶РµС‚ Р·Р°СЂРµРіРёСЃС‚СЂРёСЂРѕРІР°С‚СЊСЃСЏ.
+              Выберите категории, в которых специалист сможет зарегистрироваться.
             </p>
           </div>
 
@@ -373,7 +373,7 @@ export function SpecialistWhitelistPanel({
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
                       <label className="block">
                         <span className="mb-2 block text-xs font-medium uppercase tracking-[0.2em] text-slate-500">
-                          РђР±РѕРЅРїР»Р°С‚Р°
+                          Абонплата
                         </span>
                         <input
                           value={draft.monthlyFeeAmount}
@@ -389,7 +389,7 @@ export function SpecialistWhitelistPanel({
 
                       <label className="block">
                         <span className="mb-2 block text-xs font-medium uppercase tracking-[0.2em] text-slate-500">
-                          Р”РѕР»СЏ Р»РёРґРѕРІ %
+                          Доля лидов %
                         </span>
                         <input
                           value={draft.leadSharePercent}
@@ -405,7 +405,7 @@ export function SpecialistWhitelistPanel({
 
                       <label className="block">
                         <span className="mb-2 block text-xs font-medium uppercase tracking-[0.2em] text-slate-500">
-                          Р”РѕР»СЏ Р·РІРѕРЅРєРѕРІ %
+                          Доля звонков %
                         </span>
                         <input
                           value={draft.callSharePercent}
@@ -421,7 +421,7 @@ export function SpecialistWhitelistPanel({
 
                       <label className="block">
                         <span className="mb-2 block text-xs font-medium uppercase tracking-[0.2em] text-slate-500">
-                          РћРєРѕРЅС‡Р°РЅРёРµ С‚РµСЃС‚Р°
+                          Окончание теста
                         </span>
                         <input
                           type="datetime-local"
@@ -451,7 +451,7 @@ export function SpecialistWhitelistPanel({
                             }))
                           }
                         />
-                        Р’РєР»СЋС‡РёС‚СЊ С‚РµСЃС‚РѕРІС‹Р№ РїРµСЂРёРѕРґ РґР»СЏ СЌС‚РѕР№ РєР°С‚РµРіРѕСЂРёРё
+                        Включить тестовый период для этой категории
                       </label>
                     </div>
                   ) : null}
@@ -468,7 +468,7 @@ export function SpecialistWhitelistPanel({
             disabled={isPending}
             className="rounded-full bg-sky-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isPending ? "РЎРѕС…СЂР°РЅРµРЅРёРµ..." : "Р”РѕР±Р°РІРёС‚СЊ РІ СЃРїРёСЃРѕРє РґРѕРїСѓСЃРєР°"}
+            {isPending ? "Сохранение..." : "Добавить в список допуска"}
           </button>
           <button
             type="button"
@@ -476,7 +476,7 @@ export function SpecialistWhitelistPanel({
             disabled={isPending}
             className="rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            РЎР±СЂРѕСЃРёС‚СЊ
+            Сбросить
           </button>
         </div>
 
