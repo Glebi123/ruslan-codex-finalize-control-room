@@ -1,0 +1,115 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECO-SERVICE — клиентский просмотр исправлений</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #101828;
+      --muted: #475467;
+      --line: #d0d5dd;
+      --ok: #067647;
+      --accent: #175cd3;
+    }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 45%);
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 40px auto;
+      padding: 0 20px 40px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 6px 24px rgba(16,24,40,.06);
+      margin-bottom: 16px;
+    }
+    h1,h2 { margin: 0 0 12px; }
+    h1 { font-size: 28px; color: var(--accent); }
+    h2 { font-size: 20px; }
+    p,li { line-height: 1.5; }
+    .meta { color: var(--muted); margin-bottom: 8px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      padding: 10px;
+    }
+    th { background: #f2f4f7; }
+    .ok {
+      color: var(--ok);
+      font-weight: 700;
+    }
+    code {
+      background: #eef2ff;
+      border: 1px solid #c7d7fe;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>ECO-SERVICE: клиентский просмотр исправлений</h1>
+      <p class="meta">Дата проверки: 14.03.2026</p>
+      <p><span class="ok">Статус:</span> документация выровнена и пригодна для показа клиенту.</p>
+    </div>
+
+    <div class="card">
+      <h2>Что исправлено</h2>
+      <ol>
+        <li>Устранены противоречия между pipeline и двумя ТЗ.</li>
+        <li>Синхронизированы таймауты, эскалации и статусы.</li>
+        <li>Закрыт конфликт по раскрытию номера телефона.</li>
+        <li>Унифицирована логика routing (6 алгоритмов).</li>
+        <li>Убраны проблемы с символами и кодировкой.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>Было → Стало</h2>
+      <table>
+        <thead>
+          <tr><th>Блок</th><th>Было</th><th>Стало</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Текстовая заявка</td><td>3 и 15 минут в разных местах</td><td><b>3 минуты</b> на одного специалиста</td></tr>
+          <tr><td>Голосовой дозвон</td><td>Неполная фиксация</td><td><b>15 секунд</b> на ответ</td></tr>
+          <tr><td>Эскалация текста</td><td>Разные формулировки</td><td><b>15 минут</b> от создания → ОКК</td></tr>
+          <tr><td>Эскалация звонка</td><td>Не везде явно</td><td><b>3 пропуска</b> → колл-центр</td></tr>
+          <tr><td>Приватность номера</td><td>В одном сценарии номер раскрывался</td><td>Прямой номер <b>не раскрывается</b></td></tr>
+          <tr><td>Кто быстрее (Broadcast)</td><td>Иногда и для звонков</td><td>Только для <b>текстовых</b> заявок</td></tr>
+          <tr><td>Алгоритмы routing</td><td>5 и 6 одновременно</td><td>Едино: <b>6 алгоритмов</b></td></tr>
+          <tr><td>Символы</td><td>Битая кириллица</td><td>Кодировка исправлена</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Что показать клиенту</h2>
+      <ol>
+        <li><code>docs/eco-service-combined-spec.md</code> — основной документ.</li>
+        <li><code>docs/eco-service-stage-1-domain-model.md</code> — доменная модель.</li>
+        <li><code>docs/eco-service-test-coverage-matrix.md</code> — покрытие и пробелы.</li>
+      </ol>
+    </div>
+  </div>
+</body>
+</html>

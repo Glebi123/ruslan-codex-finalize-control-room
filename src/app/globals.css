@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f4efe7;
+  --foreground: #0f172a;
+  --paper: rgba(255, 255, 255, 0.82);
+  --paper-strong: rgba(255, 255, 255, 0.92);
+  --line: rgba(148, 163, 184, 0.24);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background:
+    radial-gradient(circle at top left, rgba(255, 166, 77, 0.16), transparent 24%),
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 18%),
+    linear-gradient(180deg, #09111e 0, #0d1726 22rem, #f4efe7 22rem, #f4efe7 100%);
+  color: var(--foreground);
+  font-family: var(--font-body), sans-serif;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.02)),
+    radial-gradient(circle at 20% 0%, rgba(255, 255, 255, 0.05), transparent 26%);
+  opacity: 0.65;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.9);
+  outline-offset: 3px;
+  border-radius: 0.85rem;
+}
+
+a,
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: rgba(14, 165, 233, 0.22);
+}
+
+.font-heading {
+  font-family: var(--font-heading), sans-serif;
+}

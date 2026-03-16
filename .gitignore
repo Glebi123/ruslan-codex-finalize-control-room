@@ -1,0 +1,60 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+/playwright-report
+/test-results
+
+# next.js
+/.next/
+/out/
+
+# runtime demo storage
+/data/lead-routing-db.json
+/apps/mobile/dist
+/apps/api/dist
+dist/
+.expo/
+.expo-shared/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+/.runtime/
+/.playwright-cli/
+/logs/
+/output/
+tmp-*.log
+**/logs/
+data/*.tmp
+*.tmp
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

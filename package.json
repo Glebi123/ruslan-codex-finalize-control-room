@@ -1,0 +1,46 @@
+{
+  "name": "ruslan-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build",
+    "start": "next start",
+    "demo:start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-ready.ps1",
+    "demo:start:mobile": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-ready.ps1 -WithMobile",
+    "demo:doctor": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/demo-doctor.ps1",
+    "demo:doctor:mobile": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/demo-doctor.ps1 -WithMobile",
+    "demo:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/stop-ready.ps1",
+    "demo:stop:all": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/stop-ready.ps1 -StopDocker",
+    "lint": "eslint",
+    "api:start": "npm --prefix apps/api run start",
+    "api:dev": "npm --prefix apps/api run start:dev",
+    "api:build": "npm --prefix apps/api run build",
+    "api:typecheck": "npm --prefix apps/api run typecheck",
+    "api:lint": "npm --prefix apps/api run lint",
+    "test:e2e": "playwright test",
+    "mobile:start": "npm --prefix apps/mobile start",
+    "mobile:web": "npm --prefix apps/mobile run web",
+    "mobile:ios": "npm --prefix apps/mobile run ios",
+    "mobile:android": "npm --prefix apps/mobile run android",
+    "mobile:typecheck": "npm --prefix apps/mobile exec -- tsc --noEmit",
+    "test:mobile:e2e": "playwright test -c playwright.mobile.config.ts"
+  },
+  "dependencies": {
+    "next": "16.1.6",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "yet": "^0.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.6",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
