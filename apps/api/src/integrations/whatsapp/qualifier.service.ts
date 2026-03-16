@@ -14,6 +14,7 @@ type QualifierCategoryRow = {
   name: string;
   slug: string;
   kind: "service" | "product";
+  qualifierConfig: Record<string, unknown>;
 };
 
 type QualifierClassification = {
@@ -22,6 +23,72 @@ type QualifierClassification = {
   categoryName: string;
   description: string;
   confidence: "high" | "medium" | "low";
+};
+
+type Confidence = QualifierClassification["confidence"];
+
+type TemplateContext = {
+  appDownloadUrl: string;
+  bonusLabel: string;
+  categoryName: string;
+  orderNumber: string;
+  preferredVisitAt: string;
+  summary: string;
+};
+
+type QualifierPromptSet = {
+  categoryDetected: string;
+  descriptionAccepted: string;
+  fallbackUnclear: string;
+  introExistingClient: string;
+  introNewClient: string;
+  orderCreatedPrimary: string;
+  orderCreatedSecondary: string;
+  askDescription: string;
+  askVisitTime: string;
+};
+
+type QualifierOrderTemplateSet = {
+  description: string;
+  title: string;
+};
+
+type NormalizedQualifierConfig = {
+  forceAskDescription: boolean;
+  keywords: string[];
+  minConfidenceToSkipDescription: Confidence;
+  minDescriptionLength: number;
+  orderTemplates: QualifierOrderTemplateSet;
+  prompts: QualifierPromptSet;
+};
+
+const DEFAULT_QUALIFIER_CONFIG: NormalizedQualifierConfig = {
+  keywords: [],
+  minDescriptionLength: 12,
+  forceAskDescription: false,
+  minConfidenceToSkipDescription: "medium",
+  prompts: {
+    introNewClient: "Спасибо за обращение в ECO-SERVICE.",
+    introExistingClient:
+      "Вижу вас в системе ECO-SERVICE. Ваш бонусный баланс: {{bonusLabel}}.",
+    categoryDetected: "Поняла направление: «{{categoryName}}».",
+    askDescription:
+      "Поняла направление: «{{categoryName}}». Опишите, пожалуйста, задачу чуть подробнее.",
+    descriptionAccepted:
+      "Принято. По категории «{{categoryName}}» я записала суть задачи.",
+    askVisitTime:
+      "Подскажите, пожалуйста, когда вам удобно принять специалиста?",
+    orderCreatedPrimary:
+      "Спасибо. Заявка {{orderNumber}} создана и уже передана специалистам.",
+    orderCreatedSecondary:
+      "Как только заявку примут, я пришлю подтверждение и ссылку на приложение ECO-SERVICE: {{appDownloadUrl}}",
+    fallbackUnclear:
+      "Я помогу оформить заявку. Напишите, пожалуйста, какая услуга или товар вам нужны и в чем суть ситуации.",
+  },
+  orderTemplates: {
+    title: "WhatsApp заявка: {{categoryName}}",
+    description: "{{summary}}\\nУдобное время: {{preferredVisitAt}}",
+  },
 };
 
 @Injectable()
@@ -52,10 +119,15 @@ export class QualifierService {
       await this.conversationStateService.getByPhone(normalizedPhone);
 
     if (existingState?.step === "collect_visit_time") {
+      const categoryConfig = await this.loadCategoryConfigById(
+        existingState.categoryId,
+      );
       const order = await this.createOrderFromQualification(
         existingState,
         trimmedText,
+        categoryConfig,
       );
+
       await this.conversationStateService.save({
         ...existingState,
         preferredVisitAt: trimmedText,
@@ -64,17 +136,35 @@ export class QualifierService {
         lastInboundText: trimmedText,
       });
 
+      const templateContext = this.buildTemplateContext({
+        appDownloadUrl: this.appConfigService.appDownloadUrl,
+        bonusLabel: "0 тг",
+        categoryName: existingState.categoryName,
+        orderNumber: order.orderNumber,
+        preferredVisitAt: trimmedText,
+        summary: existingState.summary,
+      });
+
       return {
         handled: true,
         replies: [
-          `Спасибо. Заявка ${order.orderNumber} создана и уже передана специалистам.`,
-          "Как только заявку примут, я пришлю подтверждение и ссылку на приложение ECO-SERVICE.",
+          renderTemplate(
+            categoryConfig.prompts.orderCreatedPrimary,
+            templateContext,
+          ),
+          renderTemplate(
+            categoryConfig.prompts.orderCreatedSecondary,
+            templateContext,
+          ),
         ],
         orderId: order.id,
       };
     }
 
     if (existingState?.step === "collect_description") {
+      const categoryConfig = await this.loadCategoryConfigById(
+        existingState.categoryId,
+      );
       await this.conversationStateService.save({
         ...existingState,
         summary: trimmedText,
@@ -82,11 +172,23 @@ export class QualifierService {
         lastInboundText: trimmedText,
       });
 
+      const templateContext = this.buildTemplateContext({
+        appDownloadUrl: this.appConfigService.appDownloadUrl,
+        bonusLabel: "0 тг",
+        categoryName: existingState.categoryName,
+        orderNumber: "",
+        preferredVisitAt: "",
+        summary: trimmedText,
+      });
+
       return {
         handled: true,
         replies: [
-          `Принято. По категории «${existingState.categoryName}» я записала суть задачи.`,
-          "Подскажите, пожалуйста, когда вам удобно принять специалиста?",
+          renderTemplate(
+            categoryConfig.prompts.descriptionAccepted,
+            templateContext,
+          ),
+          renderTemplate(categoryConfig.prompts.askVisitTime, templateContext),
         ],
         orderId: null,
       };
@@ -97,17 +199,41 @@ export class QualifierService {
     if (!classification) {
       return {
         handled: true,
-        replies: [
-          "Я помогу оформить заявку. Напишите, пожалуйста, какая услуга или товар вам нужны и в чем суть ситуации.",
-        ],
+        replies: [DEFAULT_QUALIFIER_CONFIG.prompts.fallbackUnclear],
         orderId: null,
       };
     }
 
+    const matchedCategory = resolveCategoryByClassification(
+      classification,
+      categories,
+    );
+    if (!matchedCategory) {
+      return {
+        handled: true,
+        replies: [DEFAULT_QUALIFIER_CONFIG.prompts.fallbackUnclear],
+        orderId: null,
+      };
+    }
+
+    const categoryConfig = normalizeQualifierConfig(
+      matchedCategory.qualifierConfig,
+    );
+    const effectiveClassification: QualifierClassification = {
+      kind: matchedCategory.kind,
+      categoryId: matchedCategory.id,
+      categoryName: matchedCategory.name,
+      description: classification.description.trim() || trimmedText,
+      confidence: classification.confidence,
+    };
+
     const client = await this.resolveClient(normalizedPhone);
     const shouldAskDescription =
-      classification.description.trim().length < 12 ||
-      classification.confidence === "low";
+      categoryConfig.forceAskDescription ||
+      effectiveClassification.description.trim().length <
+        categoryConfig.minDescriptionLength ||
+      confidenceRank(effectiveClassification.confidence) <
+        confidenceRank(categoryConfig.minConfidenceToSkipDescription);
 
     await this.conversationStateService.save({
       phone: normalizedPhone,
@@ -115,30 +241,38 @@ export class QualifierService {
       cityId: client.cityId,
       sourceChannel: client.isExisting ? "repeat_whatsapp" : "site_whatsapp",
       step: shouldAskDescription ? "collect_description" : "collect_visit_time",
-      kind: classification.kind,
-      categoryId: classification.categoryId,
-      categoryName: classification.categoryName,
-      summary: classification.description,
+      kind: effectiveClassification.kind,
+      categoryId: effectiveClassification.categoryId,
+      categoryName: effectiveClassification.categoryName,
+      summary: effectiveClassification.description,
       preferredVisitAt: null,
       orderId: null,
       lastInboundText: trimmedText,
     });
 
-    const intro = client.isExisting
-      ? `Вижу вас в системе ECO-SERVICE. Ваш бонусный баланс: ${client.bonusLabel}.`
-      : "Спасибо за обращение в ECO-SERVICE.";
+    const templateContext = this.buildTemplateContext({
+      appDownloadUrl: this.appConfigService.appDownloadUrl,
+      bonusLabel: client.bonusLabel,
+      categoryName: effectiveClassification.categoryName,
+      orderNumber: "",
+      preferredVisitAt: "",
+      summary: effectiveClassification.description,
+    });
+    const introTemplate = client.isExisting
+      ? categoryConfig.prompts.introExistingClient
+      : categoryConfig.prompts.introNewClient;
 
     return {
       handled: true,
       replies: shouldAskDescription
         ? [
-            intro,
-            `Поняла направление: «${classification.categoryName}». Опишите, пожалуйста, задачу чуть подробнее.`,
+            renderTemplate(introTemplate, templateContext),
+            renderTemplate(categoryConfig.prompts.askDescription, templateContext),
           ]
         : [
-            intro,
-            `Поняла направление: «${classification.categoryName}».`,
-            "Подскажите, пожалуйста, когда вам удобно принять специалиста?",
+            renderTemplate(introTemplate, templateContext),
+            renderTemplate(categoryConfig.prompts.categoryDetected, templateContext),
+            renderTemplate(categoryConfig.prompts.askVisitTime, templateContext),
           ],
       orderId: null,
     };
@@ -148,10 +282,23 @@ export class QualifierService {
   private async createOrderFromQualification(
     state: WhatsappConversationState,
     preferredVisitAtLabel: string,
+    config: NormalizedQualifierConfig,
   ) {
     const preferredVisitAt = parsePreferredVisitAt(preferredVisitAtLabel);
-    const title = `WhatsApp заявка: ${state.categoryName}`;
-    const description = `${state.summary}\nУдобное время: ${preferredVisitAtLabel}`;
+    const context = this.buildTemplateContext({
+      appDownloadUrl: this.appConfigService.appDownloadUrl,
+      bonusLabel: "0 тг",
+      categoryName: state.categoryName,
+      orderNumber: "",
+      preferredVisitAt: preferredVisitAtLabel,
+      summary: state.summary,
+    });
+    const title =
+      renderTemplate(config.orderTemplates.title, context).trim() ||
+      `WhatsApp заявка: ${state.categoryName}`;
+    const description =
+      renderTemplate(config.orderTemplates.description, context).trim() ||
+      `${state.summary}\nУдобное время: ${preferredVisitAtLabel}`;
     const firstOrderDiscountApplied = !(await this.hasClientOrders(
       state.clientId,
     ));
@@ -186,6 +333,10 @@ export class QualifierService {
     text: string,
     categories: QualifierCategoryRow[],
   ): Promise<QualifierClassification | null> {
+    if (!this.appConfigService.openAiApiKey?.trim()) {
+      return null;
+    }
+
     try {
       const response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
@@ -259,13 +410,17 @@ export class QualifierService {
     categories: QualifierCategoryRow[],
   ): QualifierClassification | null {
     const normalizedText = text.toLowerCase();
-    const matched =
-      categories.find((category) =>
-        normalizedText.includes(category.slug.toLowerCase()),
-      ) ??
-      categories.find((category) =>
-        normalizedText.includes(category.name.toLowerCase()),
-      );
+    const matched = categories.find((category) => {
+      const keywords = [
+        category.slug.toLowerCase(),
+        category.name.toLowerCase(),
+        ...normalizeQualifierConfig(category.qualifierConfig).keywords.map(
+          (keyword) => keyword.toLowerCase(),
+        ),
+      ];
+
+      return keywords.some((keyword) => normalizedText.includes(keyword));
+    });
 
     if (!matched) {
       return null;
@@ -281,16 +436,60 @@ export class QualifierService {
   }
 
   private async loadCategories() {
-    const result = await this.databaseService.query<QualifierCategoryRow>(
+    const result = await this.databaseService.query<{
+      id: string;
+      name: string;
+      slug: string;
+      kind: "service" | "product";
+      qualifier_config: Record<string, unknown> | null;
+    }>(
       `
-        SELECT id::text, name, slug, kind::text AS kind
+        SELECT
+          id::text,
+          name,
+          slug,
+          kind::text AS kind,
+          qualifier_config
         FROM categories
         WHERE is_active = TRUE
         ORDER BY name ASC
       `,
     );
 
-    return result.rows;
+    return result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      kind: row.kind,
+      qualifierConfig: row.qualifier_config ?? {},
+    }));
+  }
+
+  private async loadCategoryConfigById(categoryId: string) {
+    const result = await this.databaseService.query<{
+      qualifier_config: Record<string, unknown> | null;
+    }>(
+      `
+        SELECT qualifier_config
+        FROM categories
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [categoryId],
+    );
+
+    return normalizeQualifierConfig(result.rows[0]?.qualifier_config ?? {});
+  }
+
+  private buildTemplateContext(input: Partial<TemplateContext>) {
+    return {
+      appDownloadUrl: input.appDownloadUrl ?? this.appConfigService.appDownloadUrl ?? "",
+      bonusLabel: input.bonusLabel ?? "",
+      categoryName: input.categoryName ?? "",
+      orderNumber: input.orderNumber ?? "",
+      preferredVisitAt: input.preferredVisitAt ?? "",
+      summary: input.summary ?? "",
+    };
   }
 
   private async resolveClient(phone: string) {
@@ -391,4 +590,159 @@ function normalizePhone(phone: string) {
 function parsePreferredVisitAt(raw: string) {
   const parsed = Date.parse(raw);
   return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+}
+
+function resolveCategoryByClassification(
+  classification: QualifierClassification,
+  categories: QualifierCategoryRow[],
+) {
+  const byId = categories.find((category) => category.id === classification.categoryId);
+  if (byId) {
+    return byId;
+  }
+
+  const normalizedName = classification.categoryName.trim().toLowerCase();
+  if (!normalizedName) {
+    return null;
+  }
+
+  return (
+    categories.find(
+      (category) => category.name.trim().toLowerCase() === normalizedName,
+    ) ?? null
+  );
+}
+
+function normalizeQualifierConfig(raw: unknown): NormalizedQualifierConfig {
+  if (!isRecord(raw)) {
+    return DEFAULT_QUALIFIER_CONFIG;
+  }
+
+  const prompts = isRecord(raw.prompts) ? raw.prompts : {};
+  const orderTemplates = isRecord(raw.orderTemplates) ? raw.orderTemplates : {};
+
+  return {
+    keywords: toKeywords(raw.keywords),
+    minDescriptionLength: toPositiveInt(raw.minDescriptionLength, 12),
+    forceAskDescription: toBoolean(
+      raw.forceAskDescription ?? raw.alwaysAskDescription,
+      false,
+    ),
+    minConfidenceToSkipDescription: parseConfidence(
+      raw.minConfidenceToSkipDescription ?? raw.confidenceThreshold,
+      "medium",
+    ),
+    prompts: {
+      introNewClient: toStringOrFallback(
+        prompts.introNewClient ?? raw.introNewClient,
+        DEFAULT_QUALIFIER_CONFIG.prompts.introNewClient,
+      ),
+      introExistingClient: toStringOrFallback(
+        prompts.introExistingClient ?? raw.introExistingClient,
+        DEFAULT_QUALIFIER_CONFIG.prompts.introExistingClient,
+      ),
+      categoryDetected: toStringOrFallback(
+        prompts.categoryDetected ?? raw.categoryDetectedPrompt,
+        DEFAULT_QUALIFIER_CONFIG.prompts.categoryDetected,
+      ),
+      askDescription: toStringOrFallback(
+        prompts.askDescription ?? raw.askDescriptionPrompt,
+        DEFAULT_QUALIFIER_CONFIG.prompts.askDescription,
+      ),
+      descriptionAccepted: toStringOrFallback(
+        prompts.descriptionAccepted ?? raw.descriptionAcceptedPrompt,
+        DEFAULT_QUALIFIER_CONFIG.prompts.descriptionAccepted,
+      ),
+      askVisitTime: toStringOrFallback(
+        prompts.askVisitTime ?? raw.askVisitTimePrompt,
+        DEFAULT_QUALIFIER_CONFIG.prompts.askVisitTime,
+      ),
+      orderCreatedPrimary: toStringOrFallback(
+        prompts.orderCreatedPrimary ?? raw.orderCreatedPrimaryPrompt,
+        DEFAULT_QUALIFIER_CONFIG.prompts.orderCreatedPrimary,
+      ),
+      orderCreatedSecondary: toStringOrFallback(
+        prompts.orderCreatedSecondary ?? raw.orderCreatedSecondaryPrompt,
+        DEFAULT_QUALIFIER_CONFIG.prompts.orderCreatedSecondary,
+      ),
+      fallbackUnclear: toStringOrFallback(
+        prompts.fallbackUnclear ?? raw.fallbackUnclearPrompt,
+        DEFAULT_QUALIFIER_CONFIG.prompts.fallbackUnclear,
+      ),
+    },
+    orderTemplates: {
+      title: toStringOrFallback(
+        orderTemplates.title ?? raw.orderTitleTemplate,
+        DEFAULT_QUALIFIER_CONFIG.orderTemplates.title,
+      ),
+      description: toStringOrFallback(
+        orderTemplates.description ?? raw.orderDescriptionTemplate,
+        DEFAULT_QUALIFIER_CONFIG.orderTemplates.description,
+      ),
+    },
+  };
+}
+
+function toBoolean(value: unknown, fallback: boolean) {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function toKeywords(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+function toPositiveInt(value: unknown, fallback: number) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback;
+  }
+
+  const rounded = Math.floor(value);
+  return rounded > 0 ? rounded : fallback;
+}
+
+function parseConfidence(value: unknown, fallback: Confidence): Confidence {
+  return value === "low" || value === "medium" || value === "high"
+    ? value
+    : fallback;
+}
+
+function confidenceRank(value: Confidence) {
+  if (value === "high") {
+    return 3;
+  }
+  if (value === "medium") {
+    return 2;
+  }
+  return 1;
+}
+
+function renderTemplate(template: string, context: TemplateContext) {
+  return template.replace(/\{\{(\w+)\}\}/g, (chunk, key: string) => {
+    if (!(key in context)) {
+      return chunk;
+    }
+
+    const value = context[key as keyof TemplateContext];
+    return value ?? "";
+  });
+}
+
+function toStringOrFallback(value: unknown, fallback: string) {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : fallback;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
