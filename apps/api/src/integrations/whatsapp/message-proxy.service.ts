@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
 
 import { AuditService } from "../../audit/audit.service";
 import { DatabaseService } from "../../database/database.service";
 import { WhatsappService } from "./whatsapp.service";
+import { WhatsappHistoryService } from "./whatsapp-history.service";
 
 @Injectable()
 export class MessageProxyService {
@@ -11,10 +11,16 @@ export class MessageProxyService {
     private readonly auditService: AuditService,
     private readonly databaseService: DatabaseService,
     private readonly whatsappService: WhatsappService,
+    private readonly whatsappHistoryService: WhatsappHistoryService,
   ) {}
 
-  // ТЗ раздел 2.1.4: сообщения клиента из WhatsApp -> чат заявки
-  async proxyInboundWhatsappMessage(phone: string, text: string) {
+  async proxyInboundWhatsappMessage(
+    phone: string,
+    text: string,
+    options?: {
+      historyMessageId?: string;
+    },
+  ) {
     const order = await this.findBridgeOrderByPhone(phone);
     if (!order) {
       return {
@@ -23,41 +29,43 @@ export class MessageProxyService {
       };
     }
 
-    const messageId = randomUUID();
-    await this.databaseService.query(
-      `
-        INSERT INTO order_messages (
-          id,
-          order_id,
-          author_user_id,
-          author_role,
-          message_type,
-          body
-        ) VALUES ($1, $2, $3, 'client'::author_role, 'text'::message_type, $4)
-      `,
-      [messageId, order.order_id, order.client_id, text],
-    );
+    let historyMessageId = options?.historyMessageId ?? null;
+    if (!historyMessageId) {
+      const historyRow = await this.whatsappHistoryService.recordInboundMessage({
+        phone,
+        body: text,
+        orderId: order.order_id,
+        source: "bridge_inbound",
+      });
+      historyMessageId = historyRow.id;
+    }
+
+    const syncResult = await this.whatsappHistoryService.syncConversationToOrder({
+      orderId: order.order_id,
+      messageIds: historyMessageId ? [historyMessageId] : [],
+    });
 
     await this.auditService.createLog({
       actorUserId: order.client_id,
       actorRole: "client",
       action: "whatsapp.bridge.inbound",
-      entityType: "order_message",
-      entityId: messageId,
+      entityType: "order",
+      entityId: order.order_id,
       metadata: {
         orderId: order.order_id,
         phone,
+        historyMessageId,
+        syncedCount: syncResult.syncedCount,
       },
     });
 
     return {
       proxied: true,
       orderId: order.order_id,
-      messageId,
+      messageId: historyMessageId,
     };
   }
 
-  // ТЗ раздел 2.1.4: сообщения арендатора из приложения -> WhatsApp клиента
   async proxyOutboundOrderMessage(
     orderId: string,
     authorRole:
@@ -66,6 +74,10 @@ export class MessageProxyService {
       | "admin"
       | "quality_control",
     body: string,
+    options?: {
+      audioBuffer?: Buffer;
+      audioMimeType?: string;
+    },
   ) {
     const order = await this.databaseService.query<{
       order_id: string;
@@ -98,21 +110,43 @@ export class MessageProxyService {
       };
     }
 
-    await this.whatsappService.sendTextMessage({
-      phone: row.phone,
-      text: body,
-    });
+    // Send voice message if audio buffer provided
+    if (options?.audioBuffer && options?.audioMimeType) {
+      await this.whatsappService.sendVoiceMessage({
+        phone: row.phone,
+        audioBuffer: options.audioBuffer,
+        mimeType: options.audioMimeType,
+      });
 
-    await this.auditService.createLog({
-      actorRole: authorRole,
-      action: "whatsapp.bridge.outbound",
-      entityType: "order",
-      entityId: orderId,
-      metadata: {
-        orderId,
-        deliveryChannel: "whatsapp",
-      },
-    });
+      await this.auditService.createLog({
+        actorRole: authorRole,
+        action: "whatsapp.bridge.outbound.voice",
+        entityType: "order",
+        entityId: orderId,
+        metadata: {
+          orderId,
+          deliveryChannel: "whatsapp",
+          messageType: "voice",
+        },
+      });
+    } else {
+      // Send text message
+      await this.whatsappService.sendTextMessage({
+        phone: row.phone,
+        text: body,
+      });
+
+      await this.auditService.createLog({
+        actorRole: authorRole,
+        action: "whatsapp.bridge.outbound",
+        entityType: "order",
+        entityId: orderId,
+        metadata: {
+          orderId,
+          deliveryChannel: "whatsapp",
+        },
+      });
+    }
 
     return {
       proxied: true,

@@ -1,14 +1,13 @@
-export type AppRole = "client" | "specialist" | "sales_manager";
+﻿export type AppRole = "client" | "specialist" | "sales_manager" | "admin";
 
 export type ClientTab = "create" | "orders" | "chat" | "profile";
 
 export type SpecialistTab = "intake" | "orders" | "calls" | "profile";
 
-export type SalesManagerTab = "overview" | "specialists" | "workspace";
-
 export type OrderStatus =
   | "Новый"
   | "В работе"
+  | "На проверке"
   | "Ожидает подтверждения"
   | "Завершён"
   | "Отменён"
@@ -29,17 +28,20 @@ export type Attachment = {
   kind: AttachmentKind;
 };
 
-export type ChatRole = "system" | "client" | "specialist";
+export type ChatRole = "system" | "client" | "specialist" | "sales_manager" | "admin";
 
 export type ChatMessage = {
   id: string;
   author: string;
   role: ChatRole;
-  text: string;
+  text?: string;
   time: string;
+  audioUrl?: string;
+  audioDurationSeconds?: number;
+  audioTranscription?: string;
 };
 
-export type CallDirection = "Входящий" | "Исходящий" | "Пропущенный";
+export type CallDirection = string;
 
 export type CallLog = {
   id: string;
@@ -75,6 +77,7 @@ export type SpecialistPreview = {
 export type ClientOrder = {
   id: string;
   backendOrderId?: string;
+  orderNumber?: string;
   title: string;
   category: string;
   status: OrderStatus;
@@ -87,18 +90,22 @@ export type ClientOrder = {
   bonusReward: string;
   attachments: Attachment[];
   specialist: SpecialistPreview | null;
+  assignedSpecialistName?: string | null;
   messages: ChatMessage[];
   calls: CallLog[];
   documents: OrderDocument[];
   rating: number;
   review: string;
   showAppOffer: boolean;
+  updatedAtLabel?: string;
+  assignedSpecialistStatus?: "online" | "offline" | null;
 };
 
 export type SpecialistLead = {
   id: string;
   backendAssignmentId?: string;
   backendOrderId?: string;
+  backendClientId?: string;
   linkedOrderId: string;
   title: string;
   category: string;
@@ -108,6 +115,7 @@ export type SpecialistLead = {
   maskedPhone: string;
   street: string;
   fullAddress: string;
+  specialistDistanceKm?: number | null;
   preferredWindow: string;
   priceLabel: string;
   brief: string;
@@ -121,6 +129,7 @@ export type SpecialistLead = {
   accepted: boolean;
   started: boolean;
   refusalReason: string;
+  assignedSpecialistStatus?: "online" | "offline" | null;
 };
 
 export type ClientProfile = {
@@ -144,6 +153,18 @@ export type SpecialistProfile = {
   phone: string;
   city: string;
   description?: string;
+  status: "online" | "offline";
+  lastActiveAt?: string;
+  lastLocationAt?: string;
+  ratingValue: string;
+  ratingVotesLabel: string;
+  ratingHistory: Array<{
+    id: string;
+    score: number;
+    comment: string;
+    createdAt: string;
+    orderId: string;
+  }>;
   categories: string[];
   paymentBanner: string;
   showPaymentWarning: boolean;

@@ -12,6 +12,7 @@ import { ChatGateway } from "./chat.gateway";
 import { ChatSocketService } from "./chat-socket.service";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
+import { VoiceMessagesService } from "./voice-messages.service";
 
 @Module({
   imports: [
@@ -25,7 +26,7 @@ import { OrdersService } from "./orders.service";
     StorageModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService, ChatGateway, ChatSocketService],
-  exports: [OrdersService],
+  providers: [OrdersService, ChatGateway, ChatSocketService, VoiceMessagesService],
+  exports: [OrdersService, VoiceMessagesService],
 })
 export class OrdersModule {}
